@@ -32,15 +32,9 @@ class CommonModel {
     // update otp
     async updateOTP(payload, where) {
         const conditions = [(0, drizzle_orm_1.eq)(schema_1.emailOtp.id, where.id)];
-        const updateData = {
-            tried: payload.tried,
-        };
-        if (payload.matched !== undefined) {
-            updateData.matched = Boolean(payload.matched);
-        }
         return await this.db
             .update(schema_1.emailOtp)
-            .set(updateData)
+            .set(payload)
             .where((0, drizzle_orm_1.and)(...conditions));
     }
     // insert auth session
@@ -53,7 +47,7 @@ class CommonModel {
     // update auth session
     async updateAuthSessions(payload, query) {
         if (!query.id && !query.user_id) {
-            throw new Error('updateAuthSessions must specify at least id or user_id');
+            throw new Error("updateAuthSessions must specify at least id or user_id");
         }
         const conditions = [];
         if (query.id)
@@ -100,7 +94,7 @@ class CommonModel {
         if (user_id)
             conditions.push((0, drizzle_orm_1.eq)(schema_1.authSessions.user_id, user_id));
         if (!conditions.length) {
-            throw new Error('deleteAuthSessions must specify at least one condition');
+            throw new Error("deleteAuthSessions must specify at least one condition");
         }
         return await this.db.delete(schema_1.authSessions).where((0, drizzle_orm_1.and)(...conditions));
     }

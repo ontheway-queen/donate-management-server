@@ -1,35 +1,24 @@
-import {
-  and,
-  desc,
-  eq,
-  gt,
-  ilike,
-  lte,
-  ne,
-  or,
-  sql,
-  SQL,
-} from 'drizzle-orm';
+import { and, desc, eq, gt, ilike, lte, ne, or, sql, SQL } from "drizzle-orm";
 import {
   authSessions,
   emailOtp,
   lastNo,
   mediaFiles,
-} from '../../database/schema';
+} from "../../database/schema";
 import {
   IGetAuthSessionQuery,
   IInsertAuthSessionPayload,
   IUpdateAuthSessionPayload,
   TDB,
-} from '../../utils/common/commonTypes';
+} from "../../utils/common/commonTypes";
 import {
   DATA_LIMIT,
   OTP_DEFAULT_EXPIRY,
-} from '../../utils/constants/projectConstants';
+} from "../../utils/constants/projectConstants";
 import {
   IGetOTPPayload,
   IInsertOTPPayload,
-} from '../../utils/modelTypes/commonModelTypes/commonModel.types';
+} from "../../utils/modelTypes/commonModelTypes/commonModel.types";
 
 class CommonModel {
   private db: TDB;
@@ -64,21 +53,14 @@ class CommonModel {
 
   // update otp
   public async updateOTP(
-    payload: { tried: number; matched?: number | boolean },
+    payload: { tried: number; matched?: boolean },
     where: { id: number },
   ) {
     const conditions: SQL[] = [eq(emailOtp.id, where.id)];
 
-    const updateData: { tried: number; matched?: boolean } = {
-      tried: payload.tried,
-    };
-    if (payload.matched !== undefined) {
-      updateData.matched = Boolean(payload.matched);
-    }
-
     return await this.db
       .update(emailOtp)
-      .set(updateData)
+      .set(payload)
       .where(and(...conditions));
   }
 
@@ -96,7 +78,7 @@ class CommonModel {
     query: { id?: string; user_id?: number },
   ) {
     if (!query.id && !query.user_id) {
-      throw new Error('updateAuthSessions must specify at least id or user_id');
+      throw new Error("updateAuthSessions must specify at least id or user_id");
     }
 
     const conditions: SQL[] = [];
@@ -151,7 +133,7 @@ class CommonModel {
     if (user_id) conditions.push(eq(authSessions.user_id, user_id));
 
     if (!conditions.length) {
-      throw new Error('deleteAuthSessions must specify at least one condition');
+      throw new Error("deleteAuthSessions must specify at least one condition");
     }
 
     return await this.db.delete(authSessions).where(and(...conditions));

@@ -1,11 +1,11 @@
-import { SignOptions } from 'jsonwebtoken';
-import AbstractServices from '../../abstract/abstract.service';
-import config from '../../config/config';
-import Lib from '../lib/lib';
-import { OTP_EMAIL_SUBJECT, OTP_TYPES } from '../constants/projectConstants';
-import { sendEmailOtpTemplate } from '../templates/sendEmailOtpTemplate';
-import { IMatchOTPReqBody, ISendEmailOTPReqBody, TDB } from './commonTypes';
-import EmailSendLib from '../lib/emailSendLib';
+import { SignOptions } from "jsonwebtoken";
+import AbstractServices from "../../abstract/abstract.service";
+import config from "../../config/config";
+import { OTP_EMAIL_SUBJECT, OTP_TYPES } from "../constants/projectConstants";
+import EmailSendLib from "../lib/emailSendLib";
+import Lib from "../lib/lib";
+import { sendEmailOtpTemplate } from "../templates/sendEmailOtpTemplate";
+import { IMatchOTPReqBody, ISendEmailOTPReqBody, TDB } from "./commonTypes";
 
 export default class PublicEmailOTPService extends AbstractServices {
   private DBCon: TDB;
@@ -19,15 +19,15 @@ export default class PublicEmailOTPService extends AbstractServices {
     return await this.DBCon.transaction(async (trx) => {
       const { email, type } = payload;
 
-      let OTP_FOR = '';
+      let OTP_FOR = "";
 
       switch (type) {
         case OTP_TYPES.reset_admin:
-          OTP_FOR = 'reset password.';
+          OTP_FOR = "reset password.";
           break;
 
         case OTP_TYPES.verify_admin:
-          OTP_FOR = 'admin login.';
+          OTP_FOR = "admin login.";
           break;
 
         default:
@@ -85,7 +85,7 @@ export default class PublicEmailOTPService extends AbstractServices {
           };
         }
       } catch (error) {
-        console.error('Error sending email or SMS:', error);
+        console.error("Error sending email or SMS:", error);
         return {
           success: false,
           code: this.StatusCode.HTTP_INTERNAL_SERVER_ERROR,
@@ -132,14 +132,14 @@ export default class PublicEmailOTPService extends AbstractServices {
         await commonModel.updateOTP(
           {
             tried: tried + 1,
-            matched: 1,
+            matched: true,
           },
           { id: email_otp_id },
         );
 
         //--change it for member
         let secret = config.JWT_SECRET_ADMIN;
-        let tokenValidity: SignOptions['expiresIn'] = '3m';
+        let tokenValidity: SignOptions["expiresIn"] = "3m";
 
         switch (type) {
           case OTP_TYPES.reset_admin:

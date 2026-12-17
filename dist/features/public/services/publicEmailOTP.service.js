@@ -4,10 +4,10 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 const abstract_service_1 = __importDefault(require("../../../abstract/abstract.service"));
-const projectConstants_1 = require("../../../utils/constants/projectConstants");
-const lib_1 = __importDefault(require("../../../utils/lib/lib"));
 const config_1 = __importDefault(require("../../../config/config"));
+const projectConstants_1 = require("../../../utils/constants/projectConstants");
 const emailSendLib_1 = __importDefault(require("../../../utils/lib/emailSendLib"));
+const lib_1 = __importDefault(require("../../../utils/lib/lib"));
 const sendEmailOtpTemplate_1 = require("../../../utils/templates/sendEmailOtpTemplate");
 class PublicEmailOTPService extends abstract_service_1.default {
     DBCon;
@@ -19,13 +19,13 @@ class PublicEmailOTPService extends abstract_service_1.default {
     async sendEmailOtp(payload) {
         return await this.DBCon.transaction(async (trx) => {
             const { email, type } = payload;
-            let OTP_FOR = '';
+            let OTP_FOR = "";
             switch (type) {
                 case projectConstants_1.OTP_TYPES.reset_admin:
-                    OTP_FOR = 'reset password.';
+                    OTP_FOR = "reset password.";
                     break;
                 case projectConstants_1.OTP_TYPES.verify_admin:
-                    OTP_FOR = 'admin login.';
+                    OTP_FOR = "admin login.";
                     break;
                 default:
                     break;
@@ -78,7 +78,7 @@ class PublicEmailOTPService extends abstract_service_1.default {
                 }
             }
             catch (error) {
-                console.error('Error sending email or SMS:', error);
+                console.error("Error sending email or SMS:", error);
                 return {
                     success: false,
                     code: this.StatusCode.HTTP_INTERNAL_SERVER_ERROR,
@@ -115,11 +115,11 @@ class PublicEmailOTPService extends abstract_service_1.default {
             if (otpValidation) {
                 await commonModel.updateOTP({
                     tried: tried + 1,
-                    matched: 1,
+                    matched: true,
                 }, { id: email_otp_id });
                 //--change it for member
                 let secret = config_1.default.JWT_SECRET_ADMIN;
-                let tokenValidity = '3m';
+                let tokenValidity = "3m";
                 switch (type) {
                     case projectConstants_1.OTP_TYPES.reset_admin:
                         secret = config_1.default.JWT_SECRET_ADMIN;
