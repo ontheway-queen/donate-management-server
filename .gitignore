@@ -1,0 +1,8 @@
+node_modules
+.env
+*.log
+log/
+logs/
+last-crash.json
+npm-debug.log*
+.DS_Store

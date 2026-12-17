@@ -1,0 +1,1636 @@
+{
+  "info": {
+    "name": "Backend API Collection",
+    "description": "Comprehensive Postman collection for all API endpoints grouped into Auth, Admin, and Public.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8000",
+      "type": "string"
+    },
+    {
+      "key": "adminAccessToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "adminRefreshToken",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "description": "Authentication endpoints for administrators",
+      "item": [
+        {
+          "name": "Admin Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    var res = pm.response.json();",
+                  "    if (res.token) {",
+                  "        pm.collectionVariables.set(\"adminAccessToken\", \"Bearer \" + res.token);",
+                  "    }",
+                  "    if (res.refreshToken) {",
+                  "        pm.collectionVariables.set(\"adminRefreshToken\", res.refreshToken);",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_or_email\": \"admin@example.com\",\n  \"password\": \"Admin@123456\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/admin/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "admin",
+                "login"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Admin Login 2FA",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_or_email\": \"admin@example.com\",\n  \"otp\": \"123456\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/admin/login/2fa",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "admin",
+                "login",
+                "2fa"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Reset Password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"RESET_TOKEN_HERE\",\n  \"password\": \"NewPassword@123\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/admin/reset-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "admin",
+                "reset-password"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Refresh Access Token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{adminRefreshToken}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/admin/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "admin",
+                "refresh"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin",
+      "description": "Protected administrator domain endpoints",
+      "item": [
+        {
+          "name": "Administration",
+          "item": [
+            {
+              "name": "Roles",
+              "item": [
+                {
+                  "name": "Create Role",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "{{adminAccessToken}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"name\": \"Manager\",\n  \"description\": \"Management access\",\n  \"permissions\": [\n    {\n      \"module_id\": 1,\n      \"sub_module_id\": 1,\n      \"read\": true,\n      \"write\": true,\n      \"update\": false,\n      \"delete\": false\n    }\n  ]\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/administration/role",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "administration",
+                        "role"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "name": "Get All Roles",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "{{adminAccessToken}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/administration/role?limit=10&skip=0",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "administration",
+                        "role"
+                      ],
+                      "query": [
+                        {
+                          "key": "limit",
+                          "value": "10"
+                        },
+                        {
+                          "key": "skip",
+                          "value": "0"
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "name": "Get Single Role",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "{{adminAccessToken}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/administration/role/1",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "administration",
+                        "role",
+                        "1"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "name": "Update Role",
+                  "request": {
+                    "method": "PATCH",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "{{adminAccessToken}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"name\": \"Senior Manager\",\n  \"description\": \"Updated description\",\n  \"status\": true\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/administration/role/1",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "administration",
+                        "role",
+                        "1"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "name": "Delete Role",
+                  "request": {
+                    "method": "DELETE",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "{{adminAccessToken}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/administration/role/1",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "administration",
+                        "role",
+                        "1"
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Admins",
+              "item": [
+                {
+                  "name": "Create Admin",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "{{adminAccessToken}}"
+                      }
+                    ],
+                    "body": {
+                      "mode": "formdata",
+                      "formdata": [
+                        {
+                          "key": "name",
+                          "value": "John Doe",
+                          "type": "text"
+                        },
+                        {
+                          "key": "email",
+                          "value": "johndoe@example.com",
+                          "type": "text"
+                        },
+                        {
+                          "key": "phone_number",
+                          "value": "+441234567890",
+                          "type": "text"
+                        },
+                        {
+                          "key": "password",
+                          "value": "Admin@123456",
+                          "type": "text"
+                        },
+                        {
+                          "key": "role_id",
+                          "value": "1",
+                          "type": "text"
+                        }
+                      ]
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/administration/admin",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "administration",
+                        "admin"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "name": "Get All Admins",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "{{adminAccessToken}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/administration/admin?limit=10&skip=0",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "administration",
+                        "admin"
+                      ],
+                      "query": [
+                        {
+                          "key": "limit",
+                          "value": "10"
+                        },
+                        {
+                          "key": "skip",
+                          "value": "0"
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "name": "Get Single Admin",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "{{adminAccessToken}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/administration/admin/1",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "administration",
+                        "admin",
+                        "1"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "name": "Update Admin",
+                  "request": {
+                    "method": "PATCH",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "{{adminAccessToken}}"
+                      }
+                    ],
+                    "body": {
+                      "mode": "formdata",
+                      "formdata": [
+                        {
+                          "key": "name",
+                          "value": "John Doe Updated",
+                          "type": "text"
+                        },
+                        {
+                          "key": "phone_number",
+                          "value": "+441234567899",
+                          "type": "text"
+                        }
+                      ]
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/administration/admin/1",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "administration",
+                        "admin",
+                        "1"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "name": "Delete Admin",
+                  "request": {
+                    "method": "DELETE",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "{{adminAccessToken}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/administration/admin/1",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "administration",
+                        "admin",
+                        "1"
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Server Logs",
+              "item": [
+                {
+                  "name": "Get Traffic Analytics Dashboard",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{adminAccessToken}}",
+                        "type": "text"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/administration/server-logs/dashboard?from_date=2026-11-01&to_date=2026-11-02",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "administration",
+                        "server-logs",
+                        "dashboard"
+                      ],
+                      "query": [
+                        {
+                          "key": "from_date",
+                          "value": "2026-11-01",
+                          "description": "Start date (YYYY-MM-DD)"
+                        },
+                        {
+                          "key": "to_date",
+                          "value": "2026-11-02",
+                          "description": "End date (YYYY-MM-DD)"
+                        },
+                        {
+                          "key": "user_type",
+                          "value": "ADMIN",
+                          "description": "Filter by user type (optional)",
+                          "disabled": true
+                        }
+                      ]
+                    },
+                    "description": "Retrieve comprehensive traffic analytics: hourly traffic volume/success/error curves, HTTP method/user type/status class breakdowns, top visited/slowest/error-prone endpoints, and client browsers/OS/devices."
+                  }
+                },
+                {
+                  "name": "Get Request List (Live Stream)",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{adminAccessToken}}",
+                        "type": "text"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/administration/server-logs/requests?skip=0&limit=20&sort=newest",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "administration",
+                        "server-logs",
+                        "requests"
+                      ],
+                      "query": [
+                        {
+                          "key": "skip",
+                          "value": "0",
+                          "description": "Number of records to skip (offset)"
+                        },
+                        {
+                          "key": "limit",
+                          "value": "20",
+                          "description": "Items per page"
+                        },
+                        {
+                          "key": "sort",
+                          "value": "newest",
+                          "description": "Sort by: newest | oldest | slowest | fastest"
+                        },
+                        {
+                          "key": "sort_by",
+                          "value": "timestamp",
+                          "description": "Sort column: timestamp | latency | status",
+                          "disabled": true
+                        },
+                        {
+                          "key": "sort_order",
+                          "value": "desc",
+                          "description": "Sort direction: desc | asc",
+                          "disabled": true
+                        },
+                        {
+                          "key": "search",
+                          "value": "",
+                          "description": "Search by route, IP, caller name, or ID",
+                          "disabled": true
+                        },
+                        {
+                          "key": "route",
+                          "value": "",
+                          "description": "Filter by route path",
+                          "disabled": true
+                        },
+                        {
+                          "key": "method",
+                          "value": "GET",
+                          "description": "Filter by HTTP method",
+                          "disabled": true
+                        },
+                        {
+                          "key": "status",
+                          "value": "2xx",
+                          "description": "Filter by status class or exact code",
+                          "disabled": true
+                        },
+                        {
+                          "key": "user_type",
+                          "value": "ADMIN",
+                          "description": "Filter by user type",
+                          "disabled": true
+                        },
+                        {
+                          "key": "from_date",
+                          "value": "2026-11-01",
+                          "description": "Start date (YYYY-MM-DD)",
+                          "disabled": true
+                        },
+                        {
+                          "key": "to_date",
+                          "value": "2026-11-02",
+                          "description": "End date (YYYY-MM-DD)",
+                          "disabled": true
+                        },
+                        {
+                          "key": "date",
+                          "value": "2026-11-01",
+                          "description": "Exact single date (YYYY-MM-DD)",
+                          "disabled": true
+                        },
+                        {
+                          "key": "min_latency",
+                          "value": "100",
+                          "description": "Minimum latency in ms",
+                          "disabled": true
+                        },
+                        {
+                          "key": "max_latency",
+                          "value": "5000",
+                          "description": "Maximum latency in ms",
+                          "disabled": true
+                        }
+                      ]
+                    },
+                    "description": "Live request stream with flexible search, multi-field filters (method, status class, user type, latency range), sorting, and pagination."
+                  }
+                },
+                {
+                  "name": "Get Combined Server Logs (Analytics + Stream)",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{adminAccessToken}}",
+                        "type": "text"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/administration/server-logs?skip=0&limit=20&sort=newest",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "administration",
+                        "server-logs"
+                      ],
+                      "query": [
+                        {
+                          "key": "skip",
+                          "value": "0",
+                          "description": "Number of records to skip"
+                        },
+                        {
+                          "key": "limit",
+                          "value": "20",
+                          "description": "Items per page"
+                        },
+                        {
+                          "key": "sort",
+                          "value": "newest",
+                          "description": "Sort order: newest | oldest | slowest | fastest"
+                        },
+                        {
+                          "key": "from_date",
+                          "value": "2026-11-01",
+                          "description": "Filter start date (YYYY-MM-DD)",
+                          "disabled": true
+                        },
+                        {
+                          "key": "to_date",
+                          "value": "2026-11-02",
+                          "description": "Filter end date (YYYY-MM-DD)",
+                          "disabled": true
+                        },
+                        {
+                          "key": "user_type",
+                          "value": "ADMIN",
+                          "description": "Filter by user type",
+                          "disabled": true
+                        },
+                        {
+                          "key": "search",
+                          "value": "",
+                          "description": "Search by route, IP, caller name, or ID",
+                          "disabled": true
+                        }
+                      ]
+                    },
+                    "description": "Combined Server Logs API returning summary analytics, breakdown, crash alert, total count, and request stream in a single response."
+                  }
+                },
+                {
+                  "name": "Reset Server Logs (POST)",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{adminAccessToken}}",
+                        "type": "text"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json",
+                        "type": "text"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"scope\": \"all\"\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/administration/server-logs/reset",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "administration",
+                        "server-logs",
+                        "reset"
+                      ]
+                    },
+                    "description": "Reset and purge log files stored on disk using POST method."
+                  }
+                },
+                {
+                  "name": "Reset Server Logs (DELETE)",
+                  "request": {
+                    "method": "DELETE",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{adminAccessToken}}",
+                        "type": "text"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/administration/server-logs/reset",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "administration",
+                        "server-logs",
+                        "reset"
+                      ]
+                    },
+                    "description": "Reset and purge log files stored on disk using standard RESTful DELETE method."
+                  }
+                },
+                {
+                  "name": "Get Single Log by ID",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{adminAccessToken}}",
+                        "type": "text"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/administration/server-logs/:id",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "administration",
+                        "server-logs",
+                        ":id"
+                      ],
+                      "variable": [
+                        {
+                          "key": "id",
+                          "value": "dee2eef8-068a-404f-ba60-63e2f2953d8d",
+                          "description": "The unique Request UUID (X-Request-Id) to inspect"
+                        }
+                      ]
+                    },
+                    "description": "Retrieve full snapshot of a specific request by its UUID (including request body, query, user, response, latency, and detailed error stack trace)."
+                  }
+                },
+                {
+                  "name": "Get Last Server Crash Details",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{adminAccessToken}}",
+                        "type": "text"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/administration/server-logs/last-crash",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "administration",
+                        "server-logs",
+                        "last-crash"
+                      ]
+                    },
+                    "description": "Retrieve the crash diagnostic report from last-crash.json (crash reason, in-flight requests count, memory usage, and last API call before crash)."
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Permission",
+          "item": [
+            {
+              "name": "Modules",
+              "item": [
+                {
+                  "name": "Create Module",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "{{adminAccessToken}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"name\": \"Fire Safety Audits\",\n  \"key\": \"fire-safety-audits\",\n  \"icon\": \"Flame\",\n  \"sort_order\": 1,\n  \"is_standalone\": false\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/permission/modules",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "permission",
+                        "modules"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "name": "Get All Modules",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "{{adminAccessToken}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/permission/modules",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "permission",
+                        "modules"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "name": "Get Single Module",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "{{adminAccessToken}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/permission/modules/1",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "permission",
+                        "modules",
+                        "1"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "name": "Update Module",
+                  "request": {
+                    "method": "PATCH",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "{{adminAccessToken}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"name\": \"Fire Safety Inspections\"\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/permission/modules/1",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "permission",
+                        "modules",
+                        "1"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "name": "Delete Module",
+                  "request": {
+                    "method": "DELETE",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "{{adminAccessToken}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/permission/modules/1",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "permission",
+                        "modules",
+                        "1"
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Sub-Modules",
+              "item": [
+                {
+                  "name": "Create Sub-Module",
+                  "request": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "{{adminAccessToken}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"module_id\": 1,\n  \"name\": \"Annual Assessment\",\n  \"key\": \"annual-assessment\",\n  \"route_path\": \"/audits/annual\",\n  \"sort_order\": 1\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/permission/sub-modules",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "permission",
+                        "sub-modules"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "name": "Get All Sub-Modules",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "{{adminAccessToken}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/permission/sub-modules",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "permission",
+                        "sub-modules"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "name": "Get Single Sub-Module",
+                  "request": {
+                    "method": "GET",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "{{adminAccessToken}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/permission/sub-modules/1",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "permission",
+                        "sub-modules",
+                        "1"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "name": "Update Sub-Module",
+                  "request": {
+                    "method": "PATCH",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "{{adminAccessToken}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"name\": \"Bi-Annual Assessment\"\n}"
+                    },
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/permission/sub-modules/1",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "permission",
+                        "sub-modules",
+                        "1"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "name": "Delete Sub-Module",
+                  "request": {
+                    "method": "DELETE",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "{{adminAccessToken}}"
+                      }
+                    ],
+                    "url": {
+                      "raw": "{{baseUrl}}/api/v1/admin/permission/sub-modules/1",
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "path": [
+                        "api",
+                        "v1",
+                        "admin",
+                        "permission",
+                        "sub-modules",
+                        "1"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Profile",
+          "item": [
+            {
+              "name": "Get Current Profile",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "{{adminAccessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/profile",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "profile"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Edit Profile",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "{{adminAccessToken}}"
+                  }
+                ],
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "name",
+                      "value": "Admin Updated",
+                      "type": "text"
+                    },
+                    {
+                      "key": "phone_number",
+                      "value": "+441234567890",
+                      "type": "text"
+                    }
+                  ]
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/profile",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "profile"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Change Password",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "{{adminAccessToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"old_password\": \"Admin@123456\",\n  \"new_password\": \"NewAdmin@123456\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/profile/change-password",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "profile",
+                    "change-password"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Logout",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "{{adminAccessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/profile/logout",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "profile",
+                    "logout"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Get Active Sessions",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "{{adminAccessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/profile/sessions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "profile",
+                    "sessions"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Delete Single Session",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "{{adminAccessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/profile/sessions/SESSION_ID_HERE",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "profile",
+                    "sessions",
+                    "SESSION_ID_HERE"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Delete All Sessions",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "{{adminAccessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/profile/sessions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "profile",
+                    "sessions"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Notification",
+          "item": [
+            {
+              "name": "Get Notifications",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "{{adminAccessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/notification?limit=20&skip=0",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "notification"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "20"
+                    },
+                    {
+                      "key": "skip",
+                      "value": "0"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Mark Notification As Read",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "{{adminAccessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/notification/1/read",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "notification",
+                    "1",
+                    "read"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Mark All Notifications As Read",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "{{adminAccessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/notification/read-all",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "notification",
+                    "read-all"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Audit Trail",
+          "item": [
+            {
+              "name": "Get All Audit Trails",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "{{adminAccessToken}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/audit-trail?limit=20&skip=0&type=CREATE&source=Admin",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "audit-trail"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "20"
+                    },
+                    {
+                      "key": "skip",
+                      "value": "0"
+                    },
+                    {
+                      "key": "type",
+                      "value": "CREATE"
+                    },
+                    {
+                      "key": "source",
+                      "value": "Admin"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Public",
+      "description": "Public and system endpoints requiring no authentication",
+      "item": [
+        {
+          "name": "Email OTP",
+          "item": [
+            {
+              "name": "Send Email OTP",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"admin@example.com\",\n  \"type\": \"reset_admin\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/public/email-otp/send",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "public",
+                    "email-otp",
+                    "send"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Match Email OTP",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"admin@example.com\",\n  \"otp\": \"123456\",\n  \"type\": \"reset_admin\"\n}"
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/public/email-otp/match",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "public",
+                    "email-otp",
+                    "match"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "System & Health",
+          "item": [
+            {
+              "name": "Health Check",
+              "request": {
+                "method": "GET",
+                "url": {
+                  "raw": "{{baseUrl}}/health",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "health"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Root Welcome",
+              "request": {
+                "method": "GET",
+                "url": {
+                  "raw": "{{baseUrl}}/",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    ""
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
