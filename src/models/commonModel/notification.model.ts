@@ -1,23 +1,20 @@
+import { and, desc, eq, gte, inArray, or, sql, SQL } from 'drizzle-orm';
+import { notification, notificationUser } from '../../database/schema';
 import { TDB } from '../../utils/common/commonTypes';
 import { DATA_LIMIT } from '../../utils/constants/projectConstants';
-import Schema from '../../utils/miscellaneous/schema';
 import {
-  TNotificationSource,
-  IUserNotificationData,
   IGetNotificationFilter,
   INotificationCreatePayload,
-  INotificationData,
   INotificationUserCreatePayload,
   INotificationUserUpdatePayload,
   TNotificationType,
   TNotificationAudienceType,
 } from '../../utils/modelTypes/commonModelTypes/notificationModel.types';
 
-export default class NotificationModel extends Schema {
+export default class NotificationModel {
   private db: TDB;
 
   constructor(db: TDB) {
-    super();
     this.db = db;
   }
 
@@ -29,9 +26,10 @@ export default class NotificationModel extends Schema {
   public async createNotification(
     payload: INotificationCreatePayload,
   ): Promise<{ id: number }[]> {
-    return await this.db('notification')
-      .withSchema(this.DBO_SCHEMA)
-      .insert(payload, 'id');
+    return await this.db
+      .insert(notification)
+      .values(payload)
+      .returning({ id: notification.id });
   }
 
   /* ==========================================================
@@ -39,76 +37,77 @@ export default class NotificationModel extends Schema {
      TABLE : dbo.notification
      ACTION: GET ALL
      ========================================================== */
-  public async getAllNotification(
-    filter: IGetNotificationFilter,
-  ): Promise<(INotificationData | IUserNotificationData)[]> {
-    const query = this.db('notification AS n')
-      .withSchema(this.DBO_SCHEMA)
-      .select(
-        'n.id',
-        'n.message',
-        'n.ref_id',
-        'n.type',
-        'n.source',
-        'n.target_audience',
-        'n.created_at',
-        this.db.raw('COALESCE(nu.is_read, false) AS is_read'),
-        'nu.read_at',
+  public async getAllNotification(filter: IGetNotificationFilter) {
+    const conditions: SQL[] = [
+      or(
+        and(
+          eq(notification.target_audience, 'ALL'),
+          gte(notification.created_at, new Date(filter.user_created_at)),
+        ),
+        eq(notification.user_id, filter.user_id),
+        eq(notificationUser.user_id, filter.user_id),
+      )!,
+    ];
+
+    if (filter.ref_id) conditions.push(eq(notification.ref_id, filter.ref_id));
+    if (filter.type) conditions.push(eq(notification.type, filter.type));
+    if (filter.target_audience) {
+      conditions.push(
+        eq(notification.target_audience, filter.target_audience),
+      );
+    }
+
+    return await this.db
+      .select({
+        id: notification.id,
+        message: notification.message,
+        ref_id: notification.ref_id,
+        type: notification.type,
+        user_id: notification.user_id,
+        target_audience: notification.target_audience,
+        created_at: notification.created_at,
+        is_read: sql<boolean>`COALESCE(${notificationUser.is_read}, false)`,
+        read_at: notificationUser.read_at,
+      })
+      .from(notification)
+      .leftJoin(
+        notificationUser,
+        and(
+          eq(notificationUser.notification_id, notification.id),
+          eq(notificationUser.user_id, filter.user_id),
+        ),
       )
-      .leftJoin(`notification_user AS nu`, (join) => {
-        join
-          .on('nu.notification_id', 'n.id')
-          .andOnVal('nu.user_id', filter.user_id as number);
-      })
-      .where((qb) => {
-        qb.where((qqb) => {
-          qqb
-            .where('n.target_audience', 'All')
-            .andWhere('n.created_at', '>=', filter.user_created_at);
-        }).orWhere('nu.user_id', filter.user_id as number);
-
-        if (filter.ref_id) {
-          qb.andWhere('n.ref_id', filter.ref_id);
-        }
-
-        if (filter.type) {
-          qb.andWhere('n.type', filter.type);
-        }
-
-        if (filter.target_audience) {
-          qb.andWhere('n.target_audience', filter.target_audience);
-        }
-      })
-      .andWhere('n.source', filter.source)
-      .orderBy('n.id', 'desc')
+      .where(and(...conditions))
+      .orderBy(desc(notification.id))
       .limit(DATA_LIMIT);
-
-    return await query;
   }
 
   public async getAllNotificationIds(filter: {
     ref_id: number;
     type?: TNotificationType;
     target_audience?: TNotificationAudienceType;
-    source: TNotificationSource;
+    user_id?: number;
   }): Promise<number[]> {
-    return await this.db('notification AS n')
-      .withSchema(this.DBO_SCHEMA)
-      .pluck('n.id')
-      .where((qb) => {
-        qb.where('n.source', filter.source);
-        if (filter.ref_id) {
-          qb.andWhere('n.ref_id', filter.ref_id);
-        }
+    const conditions: SQL[] = [];
+    if (filter.ref_id) conditions.push(eq(notification.ref_id, filter.ref_id));
+    if (filter.type) conditions.push(eq(notification.type, filter.type));
+    if (filter.target_audience) {
+      conditions.push(
+        eq(notification.target_audience, filter.target_audience),
+      );
+    }
+    if (filter.user_id) {
+      conditions.push(eq(notification.user_id, filter.user_id));
+    }
 
-        if (filter.type) {
-          qb.andWhere('n.type', filter.type);
-        }
+    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
 
-        if (filter.target_audience) {
-          qb.andWhere('n.target_audience', filter.target_audience);
-        }
-      });
+    const rows = await this.db
+      .select({ id: notification.id })
+      .from(notification)
+      .where(whereClause);
+
+    return rows.map((r) => r.id);
   }
 
   /* ==========================================================
@@ -116,17 +115,11 @@ export default class NotificationModel extends Schema {
      TABLE : dbo.notification
      ACTION: DELETE
      ========================================================== */
-  public async deleteNotification(filter: {
-    id: number;
-    source: TNotificationSource;
-  }): Promise<number> {
-    return await this.db('notification')
-      .withSchema(this.DBO_SCHEMA)
-      .delete()
-      .where((qb) => {
-        qb.where('id', filter.id);
-        qb.andWhere('source', filter.source);
-      });
+  public async deleteNotification(filter: { id: number }): Promise<number> {
+    const res = await this.db
+      .delete(notification)
+      .where(eq(notification.id, filter.id));
+    return res.rowCount ?? 0;
   }
 
   /* ==========================================================
@@ -136,14 +129,12 @@ export default class NotificationModel extends Schema {
      ========================================================== */
   public async deleteNotificationBulk(filter: {
     ids: number[];
-    source: TNotificationSource;
   }): Promise<number> {
-    return await this.db('notification')
-      .withSchema(this.DBO_SCHEMA)
-      .delete()
-      .where((qb) => {
-        qb.whereIn('id', filter.ids);
-      });
+    if (!filter.ids.length) return 0;
+    const res = await this.db
+      .delete(notification)
+      .where(inArray(notification.id, filter.ids));
+    return res.rowCount ?? 0;
   }
 
   /* ==========================================================
@@ -154,9 +145,12 @@ export default class NotificationModel extends Schema {
   public async createNotificationUser(
     payload: INotificationUserCreatePayload | INotificationUserCreatePayload[],
   ): Promise<void> {
-    await this.db('notification_user')
-      .withSchema(this.DBO_SCHEMA)
-      .insert(payload);
+    const rows = (Array.isArray(payload) ? payload : [payload]).map((row) => ({
+      ...row,
+      read_at: row.read_at ? new Date(row.read_at) : null,
+    }));
+    if (!rows.length) return;
+    await this.db.insert(notificationUser).values(rows);
   }
 
   /* ==========================================================
@@ -168,18 +162,20 @@ export default class NotificationModel extends Schema {
     notification_id: number;
     user_id?: number;
   }): Promise<void> {
-    await this.db('notification_user')
-      .withSchema(this.DBO_SCHEMA)
-      .insert({
+    await this.db
+      .insert(notificationUser)
+      .values({
         notification_id: filter.notification_id,
-        user_id: filter.user_id,
+        user_id: filter.user_id as number,
         is_read: true,
-        read_at: this.db.fn.now(),
+        read_at: new Date(),
       })
-      .onConflict(['notification_id', 'user_id'])
-      .merge({
-        is_read: true,
-        read_at: this.db.fn.now(),
+      .onConflictDoUpdate({
+        target: [notificationUser.notification_id, notificationUser.user_id],
+        set: {
+          is_read: true,
+          read_at: sql`NOW()`,
+        },
       });
   }
 
@@ -191,27 +187,30 @@ export default class NotificationModel extends Schema {
   public async markAllAsRead(filter: {
     user_id: number;
     user_created_at: string | Date;
-    source: TNotificationSource;
   }): Promise<void> {
-    const unreadNotificationsQuery = this.db('notification AS n')
-      .withSchema(this.DBO_SCHEMA)
-      .select('n.id AS notification_id')
-      .leftJoin(`notification_user AS nu`, (join) => {
-        join
-          .on('nu.notification_id', 'n.id')
-          .andOnVal('nu.user_id', filter.user_id);
-      })
-      .where((qb) => {
-        qb.where((qqb) => {
-          qqb
-            .where('n.target_audience', 'All')
-            .andWhere('n.created_at', '>=', filter.user_created_at);
-        }).orWhere('nu.user_id', filter.user_id);
-      })
-      .andWhereRaw('COALESCE(nu.is_read, false) = ?', [false])
-      .andWhere('n.source', filter.source);
-
-    const unreadNotifications = await unreadNotificationsQuery;
+    const unreadNotifications = await this.db
+      .select({ notification_id: notification.id })
+      .from(notification)
+      .leftJoin(
+        notificationUser,
+        and(
+          eq(notificationUser.notification_id, notification.id),
+          eq(notificationUser.user_id, filter.user_id),
+        ),
+      )
+      .where(
+        and(
+          or(
+            and(
+              eq(notification.target_audience, 'ALL'),
+              gte(notification.created_at, new Date(filter.user_created_at)),
+            ),
+            eq(notification.user_id, filter.user_id),
+            eq(notificationUser.user_id, filter.user_id),
+          )!,
+          sql`COALESCE(${notificationUser.is_read}, false) = false`,
+        ),
+      );
 
     if (unreadNotifications.length > 0) {
       const payloads = unreadNotifications.map((item) => ({
@@ -221,13 +220,15 @@ export default class NotificationModel extends Schema {
         read_at: new Date(),
       }));
 
-      await this.db('notification_user')
-        .withSchema(this.DBO_SCHEMA)
-        .insert(payloads)
-        .onConflict(['notification_id', 'user_id'])
-        .merge({
-          is_read: true,
-          read_at: this.db.fn.now(),
+      await this.db
+        .insert(notificationUser)
+        .values(payloads)
+        .onConflictDoUpdate({
+          target: [notificationUser.notification_id, notificationUser.user_id],
+          set: {
+            is_read: true,
+            read_at: sql`NOW()`,
+          },
         });
     }
   }
@@ -247,13 +248,17 @@ export default class NotificationModel extends Schema {
   ): Promise<number> {
     const targetUserId = (filter.user_id ?? filter.employee_id) as number;
 
-    return await this.db('notification_user')
-      .withSchema(this.DBO_SCHEMA)
-      .update(payload)
-      .where({
-        notification_id: filter.notification_id,
-        user_id: targetUserId,
-      });
+    const res = await this.db
+      .update(notificationUser)
+      .set(payload as any)
+      .where(
+        and(
+          eq(notificationUser.notification_id, filter.notification_id),
+          eq(notificationUser.user_id, targetUserId),
+        ),
+      );
+
+    return res.rowCount ?? 0;
   }
 
   /* ==========================================================
@@ -267,16 +272,29 @@ export default class NotificationModel extends Schema {
     user_id?: number;
     user_ids?: number[];
   }): Promise<number> {
-    return await this.db('notification_user')
-      .withSchema(this.DBO_SCHEMA)
-      .delete()
-      .where((qb) => {
-        if (filter.notification_id)
-          qb.andWhere('notification_id', filter.notification_id);
-        if (filter.notification_ids?.length)
-          qb.whereIn('notification_id', filter.notification_ids);
-        if (filter.user_id) qb.andWhere('user_id', filter.user_id);
-        if (filter.user_ids?.length) qb.whereIn('user_id', filter.user_ids);
-      });
+    const conditions: SQL[] = [];
+    if (filter.notification_id) {
+      conditions.push(
+        eq(notificationUser.notification_id, filter.notification_id),
+      );
+    }
+    if (filter.notification_ids?.length) {
+      conditions.push(
+        inArray(notificationUser.notification_id, filter.notification_ids),
+      );
+    }
+    if (filter.user_id) {
+      conditions.push(eq(notificationUser.user_id, filter.user_id));
+    }
+    if (filter.user_ids?.length) {
+      conditions.push(inArray(notificationUser.user_id, filter.user_ids));
+    }
+
+    if (!conditions.length) return 0;
+
+    const res = await this.db
+      .delete(notificationUser)
+      .where(and(...conditions));
+    return res.rowCount ?? 0;
   }
 }

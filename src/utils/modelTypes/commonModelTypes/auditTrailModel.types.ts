@@ -1,15 +1,10 @@
-export type TAuditTrailSource = 'Admin';
+export type TAuditTrailSource =
+  | 'ADMIN'
+  | 'DONOR'
+  | 'STUDENT'
+  | 'TEACHER'
+  | 'PUBLIC';
 export type TAuditTrailType = 'CREATE' | 'UPDATE' | 'DELETE' | 'GET';
-
-export interface IAuditTrail {
-  id: number;
-  created_by: number;
-  type: TAuditTrailType;
-  source: TAuditTrailSource;
-  details: string;
-  created_at: Date | string;
-  payload?: any;
-}
 
 export interface ICreateAuditTrail {
   created_by: number;
@@ -29,10 +24,4 @@ export interface IGetAuditTrailFilter {
   limit?: number;
   skip?: number;
   with_total?: boolean;
-}
-
-export interface IAuditTrailData extends IAuditTrail {
-  creator_name?: string;
-  creator_email?: string;
-  creator_employee_code?: string;
 }

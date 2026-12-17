@@ -1,19 +1,28 @@
-import { TDB } from '../../utils/common/commonTypes';
-import { DATA_LIMIT } from '../../utils/constants/projectConstants';
-import Schema from '../../utils/miscellaneous/schema';
 import {
-  IAuditTrailData,
+  and,
+  between,
+  countDistinct,
+  desc,
+  eq,
+  ilike,
+  or,
+  sql,
+  SQL,
+} from "drizzle-orm";
+import { auditTrail, users } from "../../database/schema";
+import { TDB } from "../../utils/common/commonTypes";
+import { DATA_LIMIT } from "../../utils/constants/projectConstants";
+import {
   ICreateAuditTrail,
   IGetAuditTrailFilter,
-} from '../../utils/modelTypes/commonModelTypes/auditTrailModel.types';
+} from "../../utils/modelTypes/commonModelTypes/auditTrailModel.types";
 
-export * from '../../utils/modelTypes/commonModelTypes/auditTrailModel.types';
+export * from "../../utils/modelTypes/commonModelTypes/auditTrailModel.types";
 
-export default class AuditTrailModel extends Schema {
+export default class AuditTrailModel {
   private db: TDB;
 
   constructor(db: TDB) {
-    super();
     this.db = db;
   }
 
@@ -21,15 +30,14 @@ export default class AuditTrailModel extends Schema {
   public async createAudit(
     payload: ICreateAuditTrail,
   ): Promise<{ id: number }[]> {
-    return await this.db('audit_trail')
-      .withSchema(this.DBO_SCHEMA)
-      .insert(payload, 'id');
+    return await this.db
+      .insert(auditTrail)
+      .values(payload)
+      .returning({ id: auditTrail.id });
   }
 
   // Get Audit Trail Records with Filters and Pagination
-  public async getAudits(
-    filter: IGetAuditTrailFilter,
-  ): Promise<{ data: IAuditTrailData[]; total: number }> {
+  public async getAudits(filter: IGetAuditTrailFilter) {
     const {
       created_by,
       source,
@@ -42,57 +50,51 @@ export default class AuditTrailModel extends Schema {
       with_total,
     } = filter;
 
-    const query = this.db('audit_trail as at')
-      .withSchema(this.DBO_SCHEMA)
-      .joinRaw(
-        `left join ${this.ADMIN_SCHEMA}.user_admin as ua on at.created_by = ua.id AND at.source = ?`,
-        ['Admin'],
-      )
-      .where((qb) => {
-        if (created_by) {
-          qb.andWhere('at.created_by', created_by);
-        }
-        if (source) {
-          qb.andWhere('at.source', source);
-        }
-        if (type) {
-          qb.andWhere('at.type', type);
-        }
-        if (from_date && to_date) {
-          qb.andWhereBetween('at.created_at', [from_date, to_date]);
-        } else if (from_date) {
-          qb.andWhere('at.created_at', '>=', from_date);
-        } else if (to_date) {
-          qb.andWhere('at.created_at', '<=', to_date);
-        }
-        if (searchFilter) {
-          qb.andWhere((sqb) => {
-            sqb
-              .whereILike('at.details', `%${searchFilter.trim()}%`)
-              .orWhereILike('ue.name', `%${searchFilter.trim()}%`);
-          });
-        }
-      });
+    const conditions: SQL[] = [];
+    if (created_by) conditions.push(eq(auditTrail.created_by, created_by));
+    if (source) conditions.push(eq(auditTrail.source, source));
+    if (type) conditions.push(eq(auditTrail.type, type));
+    if (from_date && to_date) {
+      conditions.push(
+        between(auditTrail.created_at, new Date(from_date), new Date(to_date)),
+      );
+    }
+    if (searchFilter) {
+      const trimmed = `%${searchFilter.trim()}%`;
+      conditions.push(
+        or(ilike(auditTrail.details, trimmed), ilike(users.name, trimmed))!,
+      );
+    }
 
-    const data = await query
-      .clone()
-      .select(
-        'at.*',
-        this.db.raw('COALESCE(ue.name) as creator_name'),
-        this.db.raw('COALESCE(ue.email) as creator_email'),
-        'ue.employee_id as creator_employee_code',
-      )
-      .orderBy('at.id', 'desc')
+    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+    const data = await this.db
+      .select({
+        id: auditTrail.id,
+        created_by: auditTrail.created_by,
+        type: auditTrail.type,
+        source: auditTrail.source,
+        details: auditTrail.details,
+        payload: auditTrail.payload,
+        created_at: auditTrail.created_at,
+        creator_name: sql<string | null>`${users.name}`,
+        creator_email: sql<string | null>`${users.email}`,
+      })
+      .from(auditTrail)
+      .leftJoin(users, eq(auditTrail.created_by, users.id))
+      .where(whereClause)
+      .orderBy(desc(auditTrail.id))
       .limit(limit || DATA_LIMIT)
       .offset(skip || 0);
 
     let total = 0;
     if (with_total) {
-      total = await query
-        .clone()
-        .countDistinct('at.id as total')
-        .first()
-        .then((res: any) => (res ? Number(res.total) : 0));
+      const [totalRow] = await this.db
+        .select({ total: countDistinct(auditTrail.id) })
+        .from(auditTrail)
+        .leftJoin(users, eq(auditTrail.created_by, users.id))
+        .where(whereClause);
+      total = totalRow ? Number(totalRow.total) : 0;
     }
 
     return { data, total };

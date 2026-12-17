@@ -1,14 +1,11 @@
 "use strict";
-var __importDefault = (this && this.__importDefault) || function (mod) {
-    return (mod && mod.__esModule) ? mod : { "default": mod };
-};
 Object.defineProperty(exports, "__esModule", { value: true });
+const drizzle_orm_1 = require("drizzle-orm");
+const schema_1 = require("../../database/schema");
 const projectConstants_1 = require("../../utils/constants/projectConstants");
-const schema_1 = __importDefault(require("../../utils/miscellaneous/schema"));
-class NotificationModel extends schema_1.default {
+class NotificationModel {
     db;
     constructor(db) {
-        super();
         this.db = db;
     }
     /* ==========================================================
@@ -17,9 +14,10 @@ class NotificationModel extends schema_1.default {
        ACTION: CREATE
        ========================================================== */
     async createNotification(payload) {
-        return await this.db('notification')
-            .withSchema(this.DBO_SCHEMA)
-            .insert(payload, 'id');
+        return await this.db
+            .insert(schema_1.notification)
+            .values(payload)
+            .returning({ id: schema_1.notification.id });
     }
     /* ==========================================================
        MODULE: DBO.NOTIFICATION
@@ -27,51 +25,52 @@ class NotificationModel extends schema_1.default {
        ACTION: GET ALL
        ========================================================== */
     async getAllNotification(filter) {
-        const query = this.db('notification AS n')
-            .withSchema(this.DBO_SCHEMA)
-            .select('n.id', 'n.message', 'n.ref_id', 'n.type', 'n.source', 'n.target_audience', 'n.created_at', this.db.raw('COALESCE(nu.is_read, false) AS is_read'), 'nu.read_at')
-            .leftJoin(`notification_user AS nu`, (join) => {
-            join
-                .on('nu.notification_id', 'n.id')
-                .andOnVal('nu.user_id', filter.user_id);
+        const conditions = [
+            (0, drizzle_orm_1.or)((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema_1.notification.target_audience, 'ALL'), (0, drizzle_orm_1.gte)(schema_1.notification.created_at, new Date(filter.user_created_at))), (0, drizzle_orm_1.eq)(schema_1.notification.user_id, filter.user_id), (0, drizzle_orm_1.eq)(schema_1.notificationUser.user_id, filter.user_id)),
+        ];
+        if (filter.ref_id)
+            conditions.push((0, drizzle_orm_1.eq)(schema_1.notification.ref_id, filter.ref_id));
+        if (filter.type)
+            conditions.push((0, drizzle_orm_1.eq)(schema_1.notification.type, filter.type));
+        if (filter.target_audience) {
+            conditions.push((0, drizzle_orm_1.eq)(schema_1.notification.target_audience, filter.target_audience));
+        }
+        return await this.db
+            .select({
+            id: schema_1.notification.id,
+            message: schema_1.notification.message,
+            ref_id: schema_1.notification.ref_id,
+            type: schema_1.notification.type,
+            user_id: schema_1.notification.user_id,
+            target_audience: schema_1.notification.target_audience,
+            created_at: schema_1.notification.created_at,
+            is_read: (0, drizzle_orm_1.sql) `COALESCE(${schema_1.notificationUser.is_read}, false)`,
+            read_at: schema_1.notificationUser.read_at,
         })
-            .where((qb) => {
-            qb.where((qqb) => {
-                qqb
-                    .where('n.target_audience', 'All')
-                    .andWhere('n.created_at', '>=', filter.user_created_at);
-            }).orWhere('nu.user_id', filter.user_id);
-            if (filter.ref_id) {
-                qb.andWhere('n.ref_id', filter.ref_id);
-            }
-            if (filter.type) {
-                qb.andWhere('n.type', filter.type);
-            }
-            if (filter.target_audience) {
-                qb.andWhere('n.target_audience', filter.target_audience);
-            }
-        })
-            .andWhere('n.source', filter.source)
-            .orderBy('n.id', 'desc')
+            .from(schema_1.notification)
+            .leftJoin(schema_1.notificationUser, (0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema_1.notificationUser.notification_id, schema_1.notification.id), (0, drizzle_orm_1.eq)(schema_1.notificationUser.user_id, filter.user_id)))
+            .where((0, drizzle_orm_1.and)(...conditions))
+            .orderBy((0, drizzle_orm_1.desc)(schema_1.notification.id))
             .limit(projectConstants_1.DATA_LIMIT);
-        return await query;
     }
     async getAllNotificationIds(filter) {
-        return await this.db('notification AS n')
-            .withSchema(this.DBO_SCHEMA)
-            .pluck('n.id')
-            .where((qb) => {
-            qb.where('n.source', filter.source);
-            if (filter.ref_id) {
-                qb.andWhere('n.ref_id', filter.ref_id);
-            }
-            if (filter.type) {
-                qb.andWhere('n.type', filter.type);
-            }
-            if (filter.target_audience) {
-                qb.andWhere('n.target_audience', filter.target_audience);
-            }
-        });
+        const conditions = [];
+        if (filter.ref_id)
+            conditions.push((0, drizzle_orm_1.eq)(schema_1.notification.ref_id, filter.ref_id));
+        if (filter.type)
+            conditions.push((0, drizzle_orm_1.eq)(schema_1.notification.type, filter.type));
+        if (filter.target_audience) {
+            conditions.push((0, drizzle_orm_1.eq)(schema_1.notification.target_audience, filter.target_audience));
+        }
+        if (filter.user_id) {
+            conditions.push((0, drizzle_orm_1.eq)(schema_1.notification.user_id, filter.user_id));
+        }
+        const whereClause = conditions.length > 0 ? (0, drizzle_orm_1.and)(...conditions) : undefined;
+        const rows = await this.db
+            .select({ id: schema_1.notification.id })
+            .from(schema_1.notification)
+            .where(whereClause);
+        return rows.map((r) => r.id);
     }
     /* ==========================================================
        MODULE: DBO.NOTIFICATION
@@ -79,13 +78,10 @@ class NotificationModel extends schema_1.default {
        ACTION: DELETE
        ========================================================== */
     async deleteNotification(filter) {
-        return await this.db('notification')
-            .withSchema(this.DBO_SCHEMA)
-            .delete()
-            .where((qb) => {
-            qb.where('id', filter.id);
-            qb.andWhere('source', filter.source);
-        });
+        const res = await this.db
+            .delete(schema_1.notification)
+            .where((0, drizzle_orm_1.eq)(schema_1.notification.id, filter.id));
+        return res.rowCount ?? 0;
     }
     /* ==========================================================
        MODULE: DBO.NOTIFICATION
@@ -93,12 +89,12 @@ class NotificationModel extends schema_1.default {
        ACTION: DELETE BULK
        ========================================================== */
     async deleteNotificationBulk(filter) {
-        return await this.db('notification')
-            .withSchema(this.DBO_SCHEMA)
-            .delete()
-            .where((qb) => {
-            qb.whereIn('id', filter.ids);
-        });
+        if (!filter.ids.length)
+            return 0;
+        const res = await this.db
+            .delete(schema_1.notification)
+            .where((0, drizzle_orm_1.inArray)(schema_1.notification.id, filter.ids));
+        return res.rowCount ?? 0;
     }
     /* ==========================================================
        MODULE: DBO.NOTIFICATION_USER
@@ -106,9 +102,13 @@ class NotificationModel extends schema_1.default {
        ACTION: CREATE
        ========================================================== */
     async createNotificationUser(payload) {
-        await this.db('notification_user')
-            .withSchema(this.DBO_SCHEMA)
-            .insert(payload);
+        const rows = (Array.isArray(payload) ? payload : [payload]).map((row) => ({
+            ...row,
+            read_at: row.read_at ? new Date(row.read_at) : null,
+        }));
+        if (!rows.length)
+            return;
+        await this.db.insert(schema_1.notificationUser).values(rows);
     }
     /* ==========================================================
        MODULE: DBO.NOTIFICATION_USER
@@ -116,18 +116,20 @@ class NotificationModel extends schema_1.default {
        ACTION: MARK AS READ (UPSERT)
        ========================================================== */
     async markAsRead(filter) {
-        await this.db('notification_user')
-            .withSchema(this.DBO_SCHEMA)
-            .insert({
+        await this.db
+            .insert(schema_1.notificationUser)
+            .values({
             notification_id: filter.notification_id,
             user_id: filter.user_id,
             is_read: true,
-            read_at: this.db.fn.now(),
+            read_at: new Date(),
         })
-            .onConflict(['notification_id', 'user_id'])
-            .merge({
-            is_read: true,
-            read_at: this.db.fn.now(),
+            .onConflictDoUpdate({
+            target: [schema_1.notificationUser.notification_id, schema_1.notificationUser.user_id],
+            set: {
+                is_read: true,
+                read_at: (0, drizzle_orm_1.sql) `NOW()`,
+            },
         });
     }
     /* ==========================================================
@@ -136,24 +138,11 @@ class NotificationModel extends schema_1.default {
        ACTION: MARK ALL AS READ FOR A USER
        ========================================================== */
     async markAllAsRead(filter) {
-        const unreadNotificationsQuery = this.db('notification AS n')
-            .withSchema(this.DBO_SCHEMA)
-            .select('n.id AS notification_id')
-            .leftJoin(`notification_user AS nu`, (join) => {
-            join
-                .on('nu.notification_id', 'n.id')
-                .andOnVal('nu.user_id', filter.user_id);
-        })
-            .where((qb) => {
-            qb.where((qqb) => {
-                qqb
-                    .where('n.target_audience', 'All')
-                    .andWhere('n.created_at', '>=', filter.user_created_at);
-            }).orWhere('nu.user_id', filter.user_id);
-        })
-            .andWhereRaw('COALESCE(nu.is_read, false) = ?', [false])
-            .andWhere('n.source', filter.source);
-        const unreadNotifications = await unreadNotificationsQuery;
+        const unreadNotifications = await this.db
+            .select({ notification_id: schema_1.notification.id })
+            .from(schema_1.notification)
+            .leftJoin(schema_1.notificationUser, (0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema_1.notificationUser.notification_id, schema_1.notification.id), (0, drizzle_orm_1.eq)(schema_1.notificationUser.user_id, filter.user_id)))
+            .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.or)((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema_1.notification.target_audience, 'ALL'), (0, drizzle_orm_1.gte)(schema_1.notification.created_at, new Date(filter.user_created_at))), (0, drizzle_orm_1.eq)(schema_1.notification.user_id, filter.user_id), (0, drizzle_orm_1.eq)(schema_1.notificationUser.user_id, filter.user_id)), (0, drizzle_orm_1.sql) `COALESCE(${schema_1.notificationUser.is_read}, false) = false`));
         if (unreadNotifications.length > 0) {
             const payloads = unreadNotifications.map((item) => ({
                 notification_id: item.notification_id,
@@ -161,13 +150,15 @@ class NotificationModel extends schema_1.default {
                 is_read: true,
                 read_at: new Date(),
             }));
-            await this.db('notification_user')
-                .withSchema(this.DBO_SCHEMA)
-                .insert(payloads)
-                .onConflict(['notification_id', 'user_id'])
-                .merge({
-                is_read: true,
-                read_at: this.db.fn.now(),
+            await this.db
+                .insert(schema_1.notificationUser)
+                .values(payloads)
+                .onConflictDoUpdate({
+                target: [schema_1.notificationUser.notification_id, schema_1.notificationUser.user_id],
+                set: {
+                    is_read: true,
+                    read_at: (0, drizzle_orm_1.sql) `NOW()`,
+                },
             });
         }
     }
@@ -178,13 +169,11 @@ class NotificationModel extends schema_1.default {
        ========================================================== */
     async updateNotificationUser(payload, filter) {
         const targetUserId = (filter.user_id ?? filter.employee_id);
-        return await this.db('notification_user')
-            .withSchema(this.DBO_SCHEMA)
-            .update(payload)
-            .where({
-            notification_id: filter.notification_id,
-            user_id: targetUserId,
-        });
+        const res = await this.db
+            .update(schema_1.notificationUser)
+            .set(payload)
+            .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(schema_1.notificationUser.notification_id, filter.notification_id), (0, drizzle_orm_1.eq)(schema_1.notificationUser.user_id, targetUserId)));
+        return res.rowCount ?? 0;
     }
     /* ==========================================================
        MODULE: DBO.NOTIFICATION_USER
@@ -192,19 +181,25 @@ class NotificationModel extends schema_1.default {
        ACTION: DELETE
        ========================================================== */
     async deleteNotificationUser(filter) {
-        return await this.db('notification_user')
-            .withSchema(this.DBO_SCHEMA)
-            .delete()
-            .where((qb) => {
-            if (filter.notification_id)
-                qb.andWhere('notification_id', filter.notification_id);
-            if (filter.notification_ids?.length)
-                qb.whereIn('notification_id', filter.notification_ids);
-            if (filter.user_id)
-                qb.andWhere('user_id', filter.user_id);
-            if (filter.user_ids?.length)
-                qb.whereIn('user_id', filter.user_ids);
-        });
+        const conditions = [];
+        if (filter.notification_id) {
+            conditions.push((0, drizzle_orm_1.eq)(schema_1.notificationUser.notification_id, filter.notification_id));
+        }
+        if (filter.notification_ids?.length) {
+            conditions.push((0, drizzle_orm_1.inArray)(schema_1.notificationUser.notification_id, filter.notification_ids));
+        }
+        if (filter.user_id) {
+            conditions.push((0, drizzle_orm_1.eq)(schema_1.notificationUser.user_id, filter.user_id));
+        }
+        if (filter.user_ids?.length) {
+            conditions.push((0, drizzle_orm_1.inArray)(schema_1.notificationUser.user_id, filter.user_ids));
+        }
+        if (!conditions.length)
+            return 0;
+        const res = await this.db
+            .delete(schema_1.notificationUser)
+            .where((0, drizzle_orm_1.and)(...conditions));
+        return res.rowCount ?? 0;
     }
 }
 exports.default = NotificationModel;

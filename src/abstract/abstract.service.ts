@@ -1,4 +1,4 @@
-import { Knex } from 'knex';
+import { TTransaction } from '../utils/common/commonTypes';
 import { db } from '../app/database';
 import Models from '../models/rootModel';
 import ManageFile from '../utils/lib/manageFile';
@@ -23,7 +23,7 @@ abstract class AbstractServices {
     source: TAuditTrailSource;
     details: string;
     payload?: any;
-    trx?: Knex.Transaction;
+    trx?: TTransaction;
   }): Promise<void> {
     try {
       const auditModel = this.Model.auditTrailModel(data.trx);

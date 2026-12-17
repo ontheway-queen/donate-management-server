@@ -55,10 +55,9 @@ async function createSchemasAndTables() {
         console.log('\n⚡ [3/4] Creating schemas and custom types...');
         await targetClient.query(`
       CREATE SCHEMA IF NOT EXISTS dbo;
-      CREATE SCHEMA IF NOT EXISTS admin;
       CREATE SCHEMA IF NOT EXISTS public;
     `);
-        console.log('✓ Schemas "dbo", "admin", "public" initialized.');
+        console.log('✓ Schemas "dbo", "public" initialized.');
         // Helper to safely create an enum type if not exists
         const createEnumType = async (typeName, values) => {
             const check = await targetClient.query(`
@@ -71,28 +70,39 @@ async function createSchemasAndTables() {
                 await targetClient.query(`CREATE TYPE dbo.${typeName} AS ENUM (${valList});`);
             }
         };
-        await createEnumType('type_user', ['Admin', 'Employee', 'Assessor', 'Customer']);
+        await createEnumType('type_user', ['ADMIN', 'DONOR', 'STUDENT', 'TEACHER']);
         await createEnumType('type_audit_trail', ['CREATE', 'UPDATE', 'DELETE', 'GET']);
-        await createEnumType('type_audit_trail_source', ['Admin', 'Employee']);
+        await createEnumType('type_audit_trail_source', ['ADMIN', 'DONOR', 'STUDENT', 'TEACHER', 'PUBLIC']);
         await createEnumType('type_email_otp', ['reset_admin', 'verify_admin', 'reset_employee', 'verify_employee']);
-        await createEnumType('type_job', ['Call', 'Task', 'Meeting', 'Project Task', 'Other']);
-        await createEnumType('type_job_status', ['Scheduled', 'Done', 'Failed', 'Cancelled']);
-        await createEnumType('notification_type', ['Notice', 'Project', 'Call', 'Task', 'Meeting', 'Project Task', 'Evaluation', 'Sales Code']);
-        await createEnumType('audience_type', ['All', 'Specific', 'Team']);
-        await createEnumType('last_no_type', [
-            'M360-EMP', 'M360-CUS', 'M360-PDT', 'M360-PRO', 'M360-AG',
-            'M360-MEL', 'M360-MPY', 'M360-LR', 'M360-INV-ITEM', 'M360-INV-AST', 'M360-SC'
-        ]);
-        await createEnumType('status_type', ['Pending', 'Approved', 'Rejected']);
+        await createEnumType('type_job', ['CLEAN_API_LOGS', 'CLEAN_AUDIT_LOGS', 'CLEAN_ERROR_LOGS']);
+        await createEnumType('type_job_status', ['SCHEDULED', 'DONE', 'FAILED', 'CANCELLED']);
+        await createEnumType('notification_type', ['REMINDER']);
+        await createEnumType('audience_type', ['ALL', 'ADMIN', 'DONOR', 'STUDENT', 'TEACHER']);
+        await createEnumType('last_no_type', ['D-TEA', 'D-UNI', 'D-DON', 'D-STU', 'D-ADM']);
+        await createEnumType('status_type', ['PENDING', 'APPROVED', 'REJECTED']);
         console.log('✓ Custom PostgreSQL enum types verified.');
         console.log('\n⚡ [4/4] Creating database tables and indexes...');
         // 1. DBO Tables
         await targetClient.query(`
+      -- DBO: Users
+      CREATE TABLE IF NOT EXISTS dbo.users (
+        id SERIAL PRIMARY KEY,
+        email VARCHAR(255) NOT NULL,
+        password VARCHAR(255) NOT NULL,
+        user_type dbo.type_user NOT NULL,
+        name VARCHAR(255) NOT NULL,
+        phone VARCHAR(20),
+        photo VARCHAR(255),
+        address VARCHAR(255),
+        is_active BOOLEAN DEFAULT TRUE,
+        created_by INTEGER REFERENCES dbo.users(id),
+        created_at TIMESTAMP WITHOUT TIME ZONE DEFAULT NOW()
+      );
+
       -- DBO: Auth Sessions
       CREATE TABLE IF NOT EXISTS dbo.auth_sessions (
         id VARCHAR(255) PRIMARY KEY,
-        user_id INTEGER NOT NULL,
-        user_type dbo.type_user NOT NULL,
+        user_id INTEGER NOT NULL REFERENCES dbo.users(id),
         refresh_token_hash TEXT NOT NULL,
         user_agent VARCHAR(255),
         ip_address VARCHAR(255),
@@ -102,7 +112,7 @@ async function createSchemasAndTables() {
         expires_at TIMESTAMP WITHOUT TIME ZONE NOT NULL,
         created_at TIMESTAMP WITHOUT TIME ZONE DEFAULT NOW()
       );
-      CREATE INDEX IF NOT EXISTS idx_dbo_auth_sessions_user ON dbo.auth_sessions (user_id, user_type);
+      CREATE INDEX IF NOT EXISTS idx_dbo_auth_sessions_user ON dbo.auth_sessions (user_id);
       CREATE INDEX IF NOT EXISTS idx_dbo_auth_sessions_token ON dbo.auth_sessions (refresh_token_hash);
 
       -- DBO: Email OTP
@@ -114,7 +124,7 @@ async function createSchemasAndTables() {
         tried INTEGER DEFAULT 0,
         matched BOOLEAN DEFAULT FALSE,
         agency_id INTEGER,
-        create_date TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP
+        create_date TIMESTAMP WITHOUT TIME ZONE DEFAULT NOW()
       );
       CREATE INDEX IF NOT EXISTS idx_dbo_email_otp_lookup ON dbo.email_otp (email, type, matched);
 
@@ -126,28 +136,21 @@ async function createSchemasAndTables() {
         source dbo.type_audit_trail_source NOT NULL,
         details TEXT NOT NULL,
         payload JSON,
-        created_at TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP
+        created_at TIMESTAMP WITHOUT TIME ZONE DEFAULT NOW()
       );
       CREATE INDEX IF NOT EXISTS idx_dbo_audit_trail_created ON dbo.audit_trail (created_by, source);
-
-      -- DBO: Announcements
-      CREATE TABLE IF NOT EXISTS dbo.announcements (
-        id SERIAL PRIMARY KEY,
-        announcement VARCHAR NOT NULL,
-        status BOOLEAN NOT NULL DEFAULT TRUE
-      );
 
       -- DBO: Cron Jobs
       CREATE TABLE IF NOT EXISTS dbo.cron_jobs (
         id SERIAL PRIMARY KEY,
         job_id VARCHAR NOT NULL,
-        status dbo.type_job_status NOT NULL DEFAULT 'Scheduled',
+        status dbo.type_job_status NOT NULL DEFAULT 'SCHEDULED',
         publish_date TIMESTAMP WITHOUT TIME ZONE NOT NULL,
         type dbo.type_job NOT NULL,
         created_by INTEGER NOT NULL,
         ref_id INTEGER NOT NULL,
         data JSON,
-        created_at TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP
+        created_at TIMESTAMP WITHOUT TIME ZONE DEFAULT NOW()
       );
 
       -- DBO: Error Logs
@@ -157,11 +160,11 @@ async function createSchemasAndTables() {
         message TEXT NOT NULL,
         stack_trace TEXT,
         source VARCHAR(20),
-        user_id INTEGER,
+        user_id INTEGER REFERENCES dbo.users(id),
         url VARCHAR(2083),
         http_method VARCHAR(10),
         metadata JSON,
-        created_at TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP
+        created_at TIMESTAMP WITHOUT TIME ZONE DEFAULT NOW()
       );
 
       -- DBO: Last Number Sequence Tracker
@@ -178,9 +181,9 @@ async function createSchemasAndTables() {
         message VARCHAR NOT NULL,
         ref_id INTEGER,
         type dbo.notification_type,
+        user_id INTEGER REFERENCES dbo.users(id),
         target_audience dbo.audience_type,
-        source dbo.type_audit_trail_source,
-        created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+        created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT NOW()
       );
 
       -- DBO: Notification User Relations
@@ -192,110 +195,22 @@ async function createSchemasAndTables() {
         PRIMARY KEY (notification_id, user_id)
       );
       CREATE INDEX IF NOT EXISTS idx_dbo_notification_user ON dbo.notification_user (user_id, is_read);
-    `);
-        // 2. ADMIN Tables
-        await targetClient.query(`
-      -- ADMIN: Roles
-      CREATE TABLE IF NOT EXISTS admin.roles (
-        id SERIAL PRIMARY KEY,
-        name VARCHAR(255) UNIQUE NOT NULL,
-        description VARCHAR,
-        created_by INTEGER,
-        status BOOLEAN DEFAULT TRUE,
-        is_main_role BOOLEAN DEFAULT FALSE,
-        create_date TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP
-      );
 
-      -- ADMIN: Modules
-      CREATE TABLE IF NOT EXISTS admin.modules (
+      -- DBO: Media Files
+      CREATE TABLE IF NOT EXISTS dbo.media_files (
         id SERIAL PRIMARY KEY,
-        name VARCHAR NOT NULL,
-        key VARCHAR UNIQUE NOT NULL,
-        icon VARCHAR,
-        sort_order INTEGER NOT NULL DEFAULT 0,
-        is_standalone BOOLEAN DEFAULT FALSE,
-        status BOOLEAN DEFAULT TRUE,
-        route_path VARCHAR,
-        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-      );
-
-      -- ADMIN: Sub Modules
-      CREATE TABLE IF NOT EXISTS admin.sub_modules (
-        id SERIAL PRIMARY KEY,
-        module_id INTEGER NOT NULL,
-        name VARCHAR(100) NOT NULL,
-        key VARCHAR(100) NOT NULL,
-        route_path VARCHAR(200),
-        sort_order INTEGER DEFAULT 0,
-        status BOOLEAN NOT NULL DEFAULT TRUE,
-        icon VARCHAR,
-        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-      );
-
-      -- ADMIN: Role Permissions
-      CREATE TABLE IF NOT EXISTS admin.role_permissions (
-        id SERIAL PRIMARY KEY,
-        role_id INTEGER NOT NULL,
-        module_id INTEGER,
-        sub_module_id INTEGER,
-        read BOOLEAN NOT NULL DEFAULT FALSE,
-        write BOOLEAN NOT NULL DEFAULT FALSE,
-        update BOOLEAN NOT NULL DEFAULT FALSE,
-        delete BOOLEAN NOT NULL DEFAULT FALSE
-      );
-      CREATE INDEX IF NOT EXISTS idx_admin_role_perm ON admin.role_permissions (role_id);
-
-      -- ADMIN: User Admin
-      CREATE TABLE IF NOT EXISTS admin.user_admin (
-        id SERIAL PRIMARY KEY,
-        username VARCHAR(255) UNIQUE NOT NULL,
-        name VARCHAR(255) NOT NULL,
-        email VARCHAR(255) UNIQUE NOT NULL,
-        password_hash TEXT NOT NULL,
-        phone_number VARCHAR(20) NOT NULL,
-        photo VARCHAR(255),
-        role_id INTEGER NOT NULL,
-        status BOOLEAN DEFAULT TRUE,
-        created_by INTEGER,
-        create_date TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-        is_main_user BOOLEAN NOT NULL DEFAULT FALSE,
-        socket_id VARCHAR(255),
-        two_fa BOOLEAN DEFAULT TRUE,
-        is_online BOOLEAN NOT NULL DEFAULT FALSE
-      );
-      CREATE INDEX IF NOT EXISTS idx_admin_user_email ON admin.user_admin (email);
-      CREATE INDEX IF NOT EXISTS idx_admin_user_username ON admin.user_admin (username);
-
-      -- ADMIN: Workspace
-      CREATE TABLE IF NOT EXISTS admin.workspace (
-        id SERIAL PRIMARY KEY,
-        name VARCHAR NOT NULL,
-        key VARCHAR UNIQUE NOT NULL,
-        icon VARCHAR,
-        sort_order INTEGER NOT NULL DEFAULT 0,
-        is_standalone BOOLEAN DEFAULT FALSE,
-        status BOOLEAN DEFAULT TRUE,
-        route_path VARCHAR,
-        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+        url TEXT NOT NULL,
+        file_type VARCHAR(100) NOT NULL,
+        title VARCHAR(255) NOT NULL,
+        description TEXT,
+        created_at TIMESTAMP WITHOUT TIME ZONE DEFAULT NOW()
       );
     `);
         console.log('✓ All tables and indexes verified successfully.');
-        // Seed default roles if table empty
-        const checkRoles = await targetClient.query(`SELECT COUNT(*) as count FROM admin.roles;`);
-        if (Number(checkRoles.rows[0].count) === 0) {
-            console.log('➜ Seeding initial default roles...');
-            await targetClient.query(`
-        INSERT INTO admin.roles (name, description, status, is_main_role)
-        VALUES 
-          ('Super Admin', 'Full unrestricted system administrative access', true, true),
-          ('Admin', 'Standard administrative access', true, false);
-      `);
-            console.log('✓ Initial roles ("Super Admin", "Admin") seeded.');
-        }
         console.log('\n======================================================');
         console.log('🎉 Database and schema initialization complete!');
         console.log(`Database : ${DB_NAME}`);
-        console.log('Schemas  : dbo, admin, public');
+        console.log('Schemas  : dbo, public');
         console.log('======================================================\n');
     }
     catch (error) {

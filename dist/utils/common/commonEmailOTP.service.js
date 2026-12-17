@@ -22,15 +22,6 @@ class PublicEmailOTPService extends abstract_service_1.default {
             let OTP_FOR = '';
             switch (type) {
                 case projectConstants_1.OTP_TYPES.reset_admin:
-                    const userAdminModel = this.Model.userAdminModel(trx);
-                    const check = await userAdminModel.checkUserAdmin({ email });
-                    if (!check) {
-                        return {
-                            success: false,
-                            code: this.StatusCode.HTTP_NOT_FOUND,
-                            message: 'No user has been found with this email',
-                        };
-                    }
                     OTP_FOR = 'reset password.';
                     break;
                 case projectConstants_1.OTP_TYPES.verify_admin:

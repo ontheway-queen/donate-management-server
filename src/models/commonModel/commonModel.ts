@@ -1,212 +1,142 @@
 import {
-  IGetAuthSessionData,
+  and,
+  desc,
+  eq,
+  gt,
+  ilike,
+  lte,
+  ne,
+  or,
+  sql,
+  SQL,
+} from 'drizzle-orm';
+import {
+  authSessions,
+  emailOtp,
+  lastNo,
+  mediaFiles,
+} from '../../database/schema';
+import {
   IGetAuthSessionQuery,
-  IGetAuthSessionWiserUserAdminData,
-  IGetAuthSessionWiserUserEmployeeData,
   IInsertAuthSessionPayload,
   IUpdateAuthSessionPayload,
   TDB,
-  TUser,
 } from '../../utils/common/commonTypes';
-import { OTP_DEFAULT_EXPIRY } from '../../utils/constants/projectConstants';
-import Schema from '../../utils/miscellaneous/schema';
+import {
+  DATA_LIMIT,
+  OTP_DEFAULT_EXPIRY,
+} from '../../utils/constants/projectConstants';
 import {
   IGetOTPPayload,
   IInsertOTPPayload,
 } from '../../utils/modelTypes/commonModelTypes/commonModel.types';
 
-class CommonModel extends Schema {
+class CommonModel {
   private db: TDB;
 
   constructor(db: TDB) {
-    super();
     this.db = db;
   }
 
   // get otp
   public async getOTP(payload: IGetOTPPayload) {
-    const check = await this.db('email_otp')
-      .withSchema(this.DBO_SCHEMA)
-      .select('id', 'hashed_otp as otp', 'tried')
-      .andWhere('email', payload.email)
-      .andWhere('type', payload.type)
-      .andWhere('matched', 0)
-      .andWhereRaw(
-        `"create_date" + interval '${OTP_DEFAULT_EXPIRY} minutes' > NOW()`,
-      )
-      .andWhere((qb) => {
-        if (payload.agency_id) {
-          qb.andWhere('agency_id', payload.agency_id);
-        }
-      });
+    const conditions: SQL[] = [
+      eq(emailOtp.email, payload.email),
+      eq(emailOtp.type, payload.type as any),
+      eq(emailOtp.matched, false),
+      sql`${emailOtp.create_date} + interval '${sql.raw(String(OTP_DEFAULT_EXPIRY))} minutes' > NOW()`,
+    ];
 
-    return check;
+    return await this.db
+      .select({
+        id: emailOtp.id,
+        otp: emailOtp.hashed_otp,
+        tried: sql<number>`COALESCE(${emailOtp.tried}, 0)`,
+      })
+      .from(emailOtp)
+      .where(and(...conditions));
   }
 
   // insert OTP
   public async insertOTP(payload: IInsertOTPPayload) {
-    return await this.db('email_otp')
-      .withSchema(this.DBO_SCHEMA)
-      .insert(payload);
+    return await this.db.insert(emailOtp).values(payload as any);
   }
 
   // update otp
   public async updateOTP(
-    payload: { tried: number; matched?: number },
-    where: { id: number; agency_id?: number },
+    payload: { tried: number; matched?: number | boolean },
+    where: { id: number },
   ) {
-    return await this.db('email_otp')
-      .withSchema(this.DBO_SCHEMA)
-      .update(payload)
-      .where('id', where.id)
-      .andWhere((qb) => {
-        if (where.agency_id) {
-          qb.andWhere('agency_id', where.agency_id);
-        }
-      });
+    const conditions: SQL[] = [eq(emailOtp.id, where.id)];
+
+    const updateData: { tried: number; matched?: boolean } = {
+      tried: payload.tried,
+    };
+    if (payload.matched !== undefined) {
+      updateData.matched = Boolean(payload.matched);
+    }
+
+    return await this.db
+      .update(emailOtp)
+      .set(updateData)
+      .where(and(...conditions));
   }
 
   // insert auth session
   public async insertAuthSessions(payload: IInsertAuthSessionPayload) {
-    return await this.db('auth_sessions')
-      .withSchema(this.DBO_SCHEMA)
-      .insert(payload, 'id');
+    return await this.db
+      .insert(authSessions)
+      .values(payload as any)
+      .returning({ id: authSessions.id });
   }
 
   // update auth session
   public async updateAuthSessions(
     payload: IUpdateAuthSessionPayload,
-    query: { id?: string; user_id?: number; user_type: TUser },
+    query: { id?: string; user_id?: number },
   ) {
     if (!query.id && !query.user_id) {
       throw new Error('updateAuthSessions must specify at least id or user_id');
     }
 
-    return await this.db('auth_sessions')
-      .withSchema(this.DBO_SCHEMA)
-      .update(payload)
-      .where((qb) => {
-        qb.andWhere('user_type', query.user_type);
-        if (query.id) {
-          qb.andWhere('id', query.id);
-        }
-        if (query.user_id) {
-          qb.andWhere('user_id', query.user_id);
-        }
-      });
+    const conditions: SQL[] = [];
+    if (query.id) conditions.push(eq(authSessions.id, query.id));
+    if (query.user_id) conditions.push(eq(authSessions.user_id, query.user_id));
+
+    return await this.db
+      .update(authSessions)
+      .set(payload)
+      .where(and(...conditions));
   }
 
   // get auth session
-  public async getAuthSessions(
-    query: IGetAuthSessionQuery,
-  ): Promise<IGetAuthSessionData[]> {
-    return await this.db('auth_sessions')
-      .withSchema(this.DBO_SCHEMA)
-      .select('*')
-      .where((qb) => {
-        qb.andWhere('user_type', query.user_type);
+  public async getAuthSessions(query: IGetAuthSessionQuery) {
+    const conditions: SQL[] = [];
 
-        if (query.user_id) {
-          qb.andWhere('user_id', query.user_id);
-        }
-        if (query.id) {
-          qb.andWhere('id', query.id);
-        }
-        if (query.is_revoked !== undefined) {
-          qb.andWhere('is_revoked', query.is_revoked);
-        }
-        if (query.expired !== undefined) {
-          if (query.expired) {
-            qb.andWhere('expires_at', '<=', this.db.fn.now());
-          } else {
-            qb.andWhere('expires_at', '>', this.db.fn.now());
-          }
-        }
-      })
-      .orderBy('expires_at', 'desc');
-  }
+    if (query.user_id) conditions.push(eq(authSessions.user_id, query.user_id));
+    if (query.id) conditions.push(eq(authSessions.id, query.id));
+    if (query.is_revoked !== undefined) {
+      conditions.push(eq(authSessions.is_revoked, query.is_revoked));
+    }
+    if (query.expired !== undefined) {
+      if (query.expired) {
+        conditions.push(lte(authSessions.expires_at, sql`NOW()`));
+      } else {
+        conditions.push(gt(authSessions.expires_at, sql`NOW()`));
+      }
+    }
 
-  // get session with user admin
-  public async getSessionWithUserAdmin(query: {
-    session_id: string;
-    expired?: boolean;
-    is_revoked?: boolean;
-  }): Promise<IGetAuthSessionWiserUserAdminData | null> {
-    return await this.db('dbo.auth_sessions AS aus')
-      .select(
-        'aus.*',
-        'ua.username',
-        'ua.name',
-        'ua.phone_number',
-        'ua.role_id',
-        'ua.photo',
-        'ua.email',
-        'ua.status',
-        'ua.is_main_user',
-        'ua.socket_id',
-        'ua.two_fa',
-      )
-      .leftJoin('admin.user_admin AS ua', 'aus.user_id', 'ua.id')
-      .where((qb) => {
-        qb.andWhere('aus.user_type', 'Admin');
-        if (query.is_revoked !== undefined) {
-          qb.andWhere('aus.is_revoked', query.is_revoked);
-        }
-        if (query.session_id) {
-          qb.andWhere('aus.id', query.session_id);
-        }
-        if (query.expired !== undefined) {
-          if (query.expired) {
-            qb.andWhere('aus.expires_at', '<=', this.db.fn.now());
-          } else {
-            qb.andWhere('aus.expires_at', '>', this.db.fn.now());
-          }
-        }
-      })
-      .first();
-  }
+    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
 
-  // get session with user employee
-  public async getSessionWithUserEmployee(query: {
-    session_id: string;
-    expired?: boolean;
-    is_revoked?: boolean;
-  }): Promise<IGetAuthSessionWiserUserEmployeeData | null> {
-    return await this.db('dbo.auth_sessions AS aus')
-      .select(
-        'aus.*',
-        'ue.username',
-        'ue.name',
-        'ue.phone_number',
-        'ue.photo',
-        'ue.email',
-        'ue.status',
-        'ue.two_fa',
-        'ue.socket_id',
-      )
-      .leftJoin('employee.user_employee AS ue', 'aus.user_id', 'ue.id')
-      .where((qb) => {
-        qb.andWhere('aus.user_type', 'Employee');
-        if (query.is_revoked !== undefined) {
-          qb.andWhere('aus.is_revoked', query.is_revoked);
-        }
-        if (query.session_id) {
-          qb.andWhere('aus.id', query.session_id);
-        }
-        if (query.expired !== undefined) {
-          if (query.expired) {
-            qb.andWhere('aus.expires_at', '<=', this.db.fn.now());
-          } else {
-            qb.andWhere('aus.expires_at', '>', this.db.fn.now());
-          }
-        }
-      })
-      .first();
+    return await this.db
+      .select()
+      .from(authSessions)
+      .where(whereClause)
+      .orderBy(desc(authSessions.expires_at));
   }
 
   // delete auth session
   public async deleteAuthSessions({
-    user_type,
     id,
     user_id,
     not_id,
@@ -214,23 +144,17 @@ class CommonModel extends Schema {
     id?: string;
     not_id?: string;
     user_id?: number;
-    user_type: TUser;
   }) {
-    return await this.db('auth_sessions')
-      .withSchema(this.DBO_SCHEMA)
-      .delete()
-      .where((qb) => {
-        qb.andWhere('user_type', user_type);
-        if (id) {
-          qb.andWhere('id', id);
-        }
-        if (not_id) {
-          qb.andWhereNot('id', not_id);
-        }
-        if (user_id) {
-          qb.andWhere('user_id', user_id);
-        }
-      });
+    const conditions: SQL[] = [];
+    if (id) conditions.push(eq(authSessions.id, id));
+    if (not_id) conditions.push(ne(authSessions.id, not_id));
+    if (user_id) conditions.push(eq(authSessions.user_id, user_id));
+
+    if (!conditions.length) {
+      throw new Error('deleteAuthSessions must specify at least one condition');
+    }
+
+    return await this.db.delete(authSessions).where(and(...conditions));
   }
 
   // insert Last no
@@ -239,16 +163,17 @@ class CommonModel extends Schema {
     last_number: number;
     last_created: Date;
   }) {
-    return await this.db('last_no').withSchema(this.DBO_SCHEMA).insert(payload);
+    return await this.db.insert(lastNo).values(payload as any);
   }
 
   // Get last no
   public async getLastNo(payload: { type: string }) {
-    return await this.db('last_no')
-      .withSchema(this.DBO_SCHEMA)
-      .select('*')
-      .where('type', payload.type)
-      .first();
+    const [row] = await this.db
+      .select()
+      .from(lastNo)
+      .where(eq(lastNo.type, payload.type as any))
+      .limit(1);
+    return row;
   }
 
   // Update last no
@@ -256,11 +181,12 @@ class CommonModel extends Schema {
     payload: { last_number: number; last_created: Date },
     where: { type: string },
   ) {
-    return await this.db('last_no')
-      .withSchema(this.DBO_SCHEMA)
-      .update(payload)
-      .where('type', where.type);
+    return await this.db
+      .update(lastNo)
+      .set(payload)
+      .where(eq(lastNo.type, where.type as any));
   }
+
   // insert Media Files
   public async insertMediaFiles(payload: {
     url: string;
@@ -268,25 +194,25 @@ class CommonModel extends Schema {
     title: string;
     description?: string;
   }) {
-    return await this.db('media_files')
-      .withSchema(this.DBO_SCHEMA)
-      .insert(payload, 'id');
+    return await this.db
+      .insert(mediaFiles)
+      .values(payload)
+      .returning({ id: mediaFiles.id });
   }
 
   // get single Media File
   public async getSingleMediaFile(id: number) {
-    return await this.db('media_files')
-      .withSchema(this.DBO_SCHEMA)
-      .where({ id })
-      .first();
+    const [row] = await this.db
+      .select()
+      .from(mediaFiles)
+      .where(eq(mediaFiles.id, id))
+      .limit(1);
+    return row;
   }
 
   // delete Media File
   public async deleteMediaFile(id: number) {
-    return await this.db('media_files')
-      .withSchema(this.DBO_SCHEMA)
-      .where({ id })
-      .delete();
+    return await this.db.delete(mediaFiles).where(eq(mediaFiles.id, id));
   }
 
   // get Media Files
@@ -296,25 +222,23 @@ class CommonModel extends Schema {
     search?: string;
   }) {
     const { limit, skip, search } = payload;
-    const qb = this.db('media_files').withSchema(this.DBO_SCHEMA).select('*');
 
-    if (search) {
-      qb.where((builder) => {
-        builder
-          .whereILike('title', `%${search}%`)
-          .orWhereILike('description', `%${search}%`)
-          .orWhereILike('file_type', `%${search}%`);
-      });
-    }
+    const whereClause = search
+      ? or(
+          ilike(mediaFiles.title, `%${search}%`),
+          ilike(mediaFiles.description, `%${search}%`),
+          ilike(mediaFiles.file_type, `%${search}%`),
+        )
+      : undefined;
 
-    if (limit) {
-      qb.limit(limit);
-    }
-    if (skip) {
-      qb.offset(skip);
-    }
-
-    return await qb.orderBy('id', 'desc');
+    return await this.db
+      .select()
+      .from(mediaFiles)
+      .where(whereClause)
+      .orderBy(desc(mediaFiles.id))
+      .limit(limit || DATA_LIMIT)
+      .offset(skip || 0);
   }
 }
+
 export default CommonModel;

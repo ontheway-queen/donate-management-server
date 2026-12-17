@@ -1,33 +1,21 @@
-import { Knex } from 'knex';
+import { TTransaction } from '../utils/common/commonTypes';
 import { db } from '../app/database';
 import CommonModel from './commonModel/commonModel';
-import UserAdminModel from './adminModel/userAdmin.model';
 import AuditTrailModel from './commonModel/auditTrailModel';
 import NotificationModel from './commonModel/notification.model';
-import AdminPermissionModel from './adminModel/adminPermission.model';
 
 export default class Models {
-  public CommonModel(trx?: Knex.Transaction) {
+  public CommonModel(trx?: TTransaction) {
     return new CommonModel(trx || db);
   }
 
-  //User Admin Model
-  public userAdminModel(trx?: Knex.Transaction) {
-    return new UserAdminModel(trx || db);
-  }
-
-  //Admin Permission Model
-  public adminPermissionModel(trx?: Knex.Transaction) {
-    return new AdminPermissionModel(trx || db);
-  }
-
   //Audit Trail Model
-  public auditTrailModel(trx?: Knex.Transaction) {
+  public auditTrailModel(trx?: TTransaction) {
     return new AuditTrailModel(trx || db);
   }
 
   //Notification Model
-  public notificationModel(trx?: Knex.Transaction) {
+  public notificationModel(trx?: TTransaction) {
     return new NotificationModel(trx || db);
   }
 }
